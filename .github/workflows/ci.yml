@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'vibe/**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-typecheck:
+    name: Lint & TypeCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint --if-present
+
+  test-llm:
+    name: Test @ela/llm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test --workspace=@ela/llm
+
+  test-api:
+    name: Test API (avec PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ela
+          POSTGRES_PASSWORD: ela
+          POSTGRES_DB: ela_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ela"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx prisma generate --schema packages/prisma/prisma/schema.prisma
+      - run: npx prisma db push --schema packages/prisma/prisma/schema.prisma
+        env:
+          DATABASE_URL: postgresql://ela:ela@localhost:5432/ela_test
+      - run: npm test --workspace=@ela/api
+        env:
+          DATABASE_URL: postgresql://ela:ela@localhost:5432/ela_test
+          ENCRYPTION_KEY: ${{ secrets.TEST_ENCRYPTION_KEY }}
+          PII_HMAC_KEY: test-hmac-key-32-chars-minimum
+          LLM_FALLBACK_ENABLED: 'true'
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx prisma generate --schema packages/prisma/prisma/schema.prisma
+      - run: npm run build

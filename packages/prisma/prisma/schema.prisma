@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  ENRICHED
+  QUALIFIED
+  DISQUALIFIED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  LAUNCHED
+  PAUSED
+  COMPLETED
+}
+
+enum DraftStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SENT
+  FAILED
+}
+
+enum InteractionType {
+  EMAIL_SENT
+  EMAIL_OPENED
+  EMAIL_CLICKED
+  SMS_SENT
+  REPLY_RECEIVED
+  CALL_LOGGED
+}
+
+enum InteractionDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum OpportunityStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  APPOINTMENT_SET
+  WON
+  LOST
+}
+
+enum JobType {
+  ENRICH_LEAD
+  GENERATE_DRAFT
+  LAUNCH_CAMPAIGN
+  SEND_MESSAGE
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum AuditAction {
+  LEAD_IMPORTED
+  LEAD_ENRICHED
+  DRAFT_CREATED
+  DRAFT_APPROVED
+  DRAFT_REJECTED
+  CAMPAIGN_LAUNCHED
+  MESSAGE_SENT
+  INTERACTION_LOGGED
+  STAGE_CHANGED
+  DATA_ERASED
+  DATA_ANONYMIZED
+  LOGIN
+  LOGOUT
+}
+
+model Lead {
+  id                String       @id @default(cuid())
+  // PII chiffrées
+  firstNameEnc      String?
+  lastNameEnc       String?
+  emailEnc          String?
+  phoneEnc          String?
+  // Pseudonymes pour LLM
+  pseudonym         String       @unique
+  // Données non sensible
+  company           String?
+  vehicleModel      String?
+  vehicleYear       Int?
+  province          String?
+  status            LeadStatus   @default(NEW)
+  consentEmail      Boolean      @default(false)
+  consentSms        Boolean      @default(false)
+  consentTimestamp  DateTime?
+  // RGPD
+  erasedAt          DateTime?
+  anonymizedAt      DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  campaigns         CampaignLead[]
+  drafts            Draft[]
+  interactions      Interaction[]
+  opportunity       Opportunity?
+  auditEvents       AuditEvent[]
+
+  @@index([status])
+  @@index([pseudonym])
+  @@index([createdAt])
+}
+
+model Campaign {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  channel     String          // 'email' | 'sms'
+  status      CampaignStatus  @default(DRAFT)
+  maxSendPerDay Int           @default(50)
+  scheduledAt DateTime?
+  launchedAt  DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  leads       CampaignLead[]
+  drafts      Draft[]
+  auditEvents AuditEvent[]
+
+  @@index([status])
+}
+
+model CampaignLead {
+  campaignId String
+  leadId     String
+  addedAt    DateTime @default(now())
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, leadId])
+}
+
+model Draft {
+  id              String       @id @default(cuid())
+  campaignId      String
+  leadId          String
+  channel         String       // 'email' | 'sms'
+  subject         String?
+  bodyPseudonymized String     // Contenu avec PII pseudonymisées
+  bodyRendered    String?      // Contenu rendu avec vraies PII (chiffré si sensible)
+  status          DraftStatus  @default(PENDING_APPROVAL)
+  idempotencyKey  String       @unique
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectedReason  String?
+  sentAt          DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  campaign        Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead            Lead         @relation(fields: [leadId], references: [id])
+  interactions    Interaction[]
+  auditEvents     AuditEvent[]
+
+  @@index([status])
+  @@index([campaignId])
+  @@index([leadId])
+}
+
+model Interaction {
+  id          String             @id @default(cuid())
+  leadId      String
+  draftId     String?
+  type        InteractionType
+  direction   InteractionDirection
+  channel     String             // 'email' | 'sms' | 'phone'
+  contentEnc  String?            // Contenu chiffré
+  metadata    Json?
+  occurredAt  DateTime           @default(now())
+  createdAt   DateTime           @default(now())
+
+  lead        Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  draft       Draft?             @relation(fields: [draftId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([type])
+  @@index([occurredAt])
+}
+
+model Opportunity {
+  id        String           @id @default(cuid())
+  leadId    String           @unique
+  stage     OpportunityStage @default(NEW)
+  value     Decimal?         @db.Decimal(10, 2)
+  notes     String?
+  closedAt  DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  lead      Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  auditEvents AuditEvent[]
+
+  @@index([stage])
+}
+
+model Job {
+  id            String    @id @default(cuid())
+  type          JobType
+  status        JobStatus @default(PENDING)
+  idempotencyKey String   @unique
+  payload       Json
+  result        Json?
+  error         String?
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(3)
+  scheduledAt   DateTime  @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([type])
+  @@index([idempotencyKey])
+}
+
+model AuditEvent {
+  id          String      @id @default(cuid())
+  action      AuditAction
+  actorId     String?     // userId ou 'system'
+  leadId      String?
+  campaignId  String?
+  draftId     String?
+  opportunityId String?
+  entityType  String?
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+
+  lead        Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  campaign    Campaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  draft       Draft?      @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([createdAt])
+  @@index([leadId])
+  @@index([entityType, entityId])
+}

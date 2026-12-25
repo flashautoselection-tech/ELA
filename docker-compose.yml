@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ela-postgres
+    environment:
+      POSTGRES_USER: ela
+      POSTGRES_PASSWORD: ela
+      POSTGRES_DB: ela
+    ports:
+      - '5432:5432'
+    volumes:
+      - ela_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ela']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ela-ollama
+    ports:
+      - '11434:11434'
+    volumes:
+      - ela_ollama_data:/root/.ollama
+    # Au premier démarrage, pulling du modèle peut prendre du temps.
+    # Lancer manuellement: docker exec -it ela-ollama ollama pull qwen2.5:latest
+
+volumes:
+  ela_postgres_data:
+  ela_ollama_data:
