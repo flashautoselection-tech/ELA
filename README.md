@@ -179,6 +179,21 @@ Assurez-vous que `LLM_FALLBACK_ENABLED=true` dans `.env`.
 | GET | `/api/v1/jobs/:id` | Statut d'un job async |
 | GET | `/api/v1/jobs` | Liste des jobs |
 
+### Chat (widget dashboard)
+
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| POST | `/api/v1/chat` | Proxy vers ton service IA (clé côté serveur) |
+| GET | `/api/v1/chat/status` | Vérifie si le service IA est configuré |
+
+Pour activer le chat, configure dans `.env` :
+```
+AI_SERVICE_URL=https://api.ton-service-ia.com/v1/chat/completions
+AI_SERVICE_API_KEY=ta-cle-secrete
+AI_SERVICE_MODEL=ton-modele
+```
+La clé API n'est jamais exposée dans le frontend GitHub Pages — elle reste côté serveur.
+
 ### Étapes CRM (Kanban)
 
 ```
@@ -253,6 +268,36 @@ Voir [.env.example](./.env.example) pour toutes les variables.
 | `MAX_SMS_PER_DAY` | Plafond SMS/jour | `20` |
 
 ---
+
+## Frontend (GitHub Pages)
+
+Un dashboard statique est disponible dans `front/` :
+
+- **Leads** : liste des leads importés + formulaire d'import
+- **Validation** : brouillons en attente avec boutons Approuver/Rejeter
+- **CRM** : vue Kanban des opportunités
+- **💬 Chat** : widget assistant branché sur ton service IA via `/api/v1/chat`
+
+### Déploiement GitHub Pages
+
+1. Pousse le code sur `main`
+2. Va dans **Settings > Pages** de ton repo GitHub
+3. Source : **GitHub Actions**
+4. Le workflow `.github/workflows/pages.yml` se déploie automatiquement
+
+Pour pointer le front vers ton API en production, modifie l'URL dans le workflow
+ou surcharge `window.ELA_API_URL` dans `front/config.js`.
+
+### Développement local du front
+
+```bash
+# Terminal 1 : API
+npm run dev
+
+# Terminal 2 : serveur statique pour le front
+cd front && python3 -m http.server 8080
+# Ouvre http://localhost:8080
+```
 
 ## Feuille de route (post-MVP)
 

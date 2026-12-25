@@ -13,6 +13,7 @@ import campaignsRoutes from './routes/campaigns';
 import draftsRoutes from './routes/drafts';
 import opportunitiesRoutes from './routes/opportunities';
 import jobsRoutes from './routes/jobs';
+import chatRoutes from './routes/chat';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -65,6 +66,7 @@ export async function buildApp(overrideConfig?: Partial<AppConfig>) {
   await app.register(draftsRoutes, { prefix: '/api/v1' });
   await app.register(opportunitiesRoutes, { prefix: '/api/v1' });
   await app.register(jobsRoutes, { prefix: '/api/v1' });
+  await app.register(chatRoutes, { prefix: '/api/v1' });
 
   // Health check
   app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));

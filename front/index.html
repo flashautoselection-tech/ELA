@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELA — Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>ELA</h1>
+    <nav>
+      <button data-view="leads" class="active">Leads</button>
+      <button data-view="drafts">Validation</button>
+      <button data-view="kanban">CRM</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Vue Leads -->
+    <section id="view-leads" class="view active">
+      <h2>Leads importés</h2>
+      <button id="import-lead-btn" class="primary">+ Importer un lead</button>
+      <div id="leads-list" class="card-list"></div>
+    </section>
+
+    <!-- Vue Validation -->
+    <section id="view-drafts" class="view">
+      <h2>Brouillons à valider</h2>
+      <div id="drafts-list" class="card-list"></div>
+    </section>
+
+    <!-- Vue Kanban -->
+    <section id="view-kanban" class="view">
+      <h2>Pipeline CRM</h2>
+      <div id="kanban-board" class="kanban"></div>
+    </section>
+  </main>
+
+  <!-- Modal import lead -->
+  <dialog id="import-modal">
+    <form id="import-form">
+      <h3>Importer un lead</h3>
+      <input type="text" name="firstName" placeholder="Prénom" required>
+      <input type="text" name="lastName" placeholder="Nom" required>
+      <input type="email" name="email" placeholder="Email" required>
+      <input type="tel" name="phone" placeholder="Téléphone">
+      <input type="text" name="company" placeholder="Entreprise">
+      <input type="text" name="vehicleModel" placeholder="Véhicule">
+      <label><input type="checkbox" name="consentEmail" checked> Consentement email</label>
+      <div class="form-actions">
+        <button type="submit" class="primary">Importer</button>
+        <button type="button" id="cancel-import">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Widget chat -->
+  <div id="chat-widget">
+    <button id="chat-toggle" title="Assistant">💬</button>
+    <div id="chat-panel" class="hidden">
+      <div id="chat-header">
+        <span>Assistant ELA</span>
+        <button id="chat-close">×</button>
+      </div>
+      <div id="chat-messages"></div>
+      <form id="chat-form">
+        <input type="text" id="chat-input" placeholder="Pose ta question…" autocomplete="off">
+        <button type="submit">→</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="chat.js"></script>
+</body>
+</html>

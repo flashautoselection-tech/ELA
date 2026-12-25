@@ -1,0 +1,52 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'front/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build (copie front/)
+        run: |
+          mkdir -p _site
+          cp front/index.html _site/
+          cp front/styles.css _site/
+          cp front/app.js _site/
+          cp front/chat.js _site/
+          cp front/config.js _site/
+          # Injecte l'URL API par défaut (surchargeable via window.ELA_API_URL)
+          cat > _site/config.js <<'EOF'
+          window.ELA_API_URL = 'https://VOTRE-API.URL/api/v1';
+          EOF
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

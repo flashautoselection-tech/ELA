@@ -13,6 +13,9 @@ export interface AppConfig {
   maxEmailsPerDay: number;
   maxSmsPerDay: number;
   idempotencyTtlSeconds: number;
+  aiServiceUrl?: string;
+  aiServiceApiKey?: string;
+  aiServiceModel?: string;
 }
 
 export function loadConfig(req?: FastifyRequest): AppConfig {
@@ -30,6 +33,9 @@ export function loadConfig(req?: FastifyRequest): AppConfig {
     maxEmailsPerDay: parseInt(env.MAX_EMAILS_PER_DAY ?? '50', 10),
     maxSmsPerDay: parseInt(env.MAX_SMS_PER_DAY ?? '20', 10),
     idempotencyTtlSeconds: parseInt(env.IDEMPOTENCY_TTL_SECONDS ?? '86400', 10),
+    aiServiceUrl: env.AI_SERVICE_URL,
+    aiServiceApiKey: env.AI_SERVICE_API_KEY,
+    aiServiceModel: env.AI_SERVICE_MODEL,
   };
 }
 
